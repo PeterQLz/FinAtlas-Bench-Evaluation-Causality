@@ -1,0 +1,3 @@
+# Python 3.10 or newer. API inference does not need a GPU or local model weights.
+openai>=1.70.0,<3.0
+pyarrow>=18.0.0,<24.0.0
