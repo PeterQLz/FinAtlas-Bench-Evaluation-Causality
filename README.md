@@ -4,11 +4,11 @@ FinAtlas-Bench 为金融文本提供宏观背景、风险暴露、因果关系�
 
 本仓库提供**金融因果链抽取任务**的说明、评测流程与提示词。被测模型通过 API 生成因果链，经格式校验与必要修复后，交由本地 Qwen3.5-4B 判断语义对应关系。配套的[宏观事件锚点抽取任务](https://github.com/PeterQLz/FinAtlas-Bench-Evaluation-Macro)考察金融背景识别能力。
 
-当前提供任务文档、提示词与 API 推理脚本 inference.py。本地裁判脚本及正式评测结果尚未发布，Qwen3.5-4B 在本任务上的匹配可靠性需要通过人工对照验证。
+[inference.py](inference.py) 负责生成答案，[evaluation.py](evaluation.py) 负责本地语义匹配与评分。正式评测结果尚未发布，裁判的语义判断仍需人工对照验证。
 
 ## 这个任务测试什么
 
-因果链抽取考察模型能否从金融文本中识别什么导致了什么、影响通过何种机制发生，以及多个影响如何逐步传导。任务允许抽取原文语义充分支持的隐含因果关系，并要求区分因果、相关及时间先后。
+本任务考察模型能否从金融文本中抽取完整的因果三元组，识别原因、传导机制及结果。对于多步传导过程，每一步分别计分。任务允许抽取原文语义充分支持的隐含因果关系，并要求区分因果、相关及时间先后。
 
 模型需要保留事件主体、变化方向，以及预期、可能或已经发生的性质。独立因果关系分别输出，连续因果步骤按顺序组织在同一条链中。
 
@@ -22,11 +22,10 @@ FinAtlas-Bench 为金融文本提供宏观背景、风险暴露、因果关系�
     <tr><td align="center">Text</td><td align="center">提供给被测模型的金融文本</td></tr>
     <tr><td align="center">Timestamp</td><td align="center">提供给被测模型的时间背景</td></tr>
     <tr><td align="center">Causal_Paths</td><td align="center">作为评分参考，包含 Chain_ID、Cause、Mechanism 和 Effect</td></tr>
-    <tr><td align="center">Causal_Chain_Complexity</td><td align="center">用于按 NONE、SINGLE、MULTIPLE 分组分析</td></tr>
   </tbody>
 </table>
 
-参考字段只用于评分。Chain_ID 用于在同篇文本内归组，其编号本身不影响得分。任务不要求预测复杂度标签，不使用置信度加权。
+`Causal_Paths` 仅用于评分，程序提取其中的 Cause、Mechanism 和 Effect。任务不要求预测复杂度标签，也不使用置信度加权。
 
 ## 如何评测
 
@@ -36,19 +35,19 @@ flowchart TD
     B --> C["被测模型 API 抽取因果链"]
     C --> D["保留原始答案并校验格式"]
     D --> E["修复明确的格式错误，保留修复记录"]
-    E --> F["结构化预测因果链"]
-    A --> G["参考因果链 Causal_Paths"]
+    E --> F["提取预测三元组并在篇内去重"]
+    A --> G["从 Causal_Paths 提取参考三元组并在篇内去重"]
     F --> H["本地 Qwen3.5-4B 分批判断语义对应"]
     G --> H
-    H --> I["程序完成一对一匹配与链结构检查"]
-    I --> J["汇总 Precision、Recall、F1 及链级指标"]
+    H --> I["篇内一对一匹配，统计 TP、FP、FN"]
+    I --> J["汇总 CME Precision、Recall、F1"]
 ```
 
 1. **模型作答。** 输入文本、时间戳及统一任务说明，输出按链归组的 Cause、Mechanism、Effect。
-2. **格式整理。** 保留原始回答，仅修复能够明确恢复的括号、逗号等格式错误。不得改写字段内容、补全缺失信息或重新安排因果步骤。
+2. **格式整理。** 保留原始回答，仅修复能够明确恢复的括号、逗号等格式错误。保留字段内容与原有分组。参考和预测分别在篇内去除三个字段完全相同的重复项。
 3. **语义匹配。** 本地 Qwen3.5-4B 分别比较原因、机制与结果，允许同义表达。参考机制仅为约定的因果连接表达时，免评机制，仍判断原因与结果。
-4. **统计结果。** 程序对匹配候选执行最大数量的一对一匹配，统计正确项、额外预测及遗漏项，并检查多步链的步骤和顺序。
-5. **计算指标。** 主要报告三元组级 Micro Precision、Recall 和 F1，辅助报告因果关系与多步链的表现。
+4. **统计结果。** 程序在同篇文本内寻找匹配数量最大的一对一分配。每条预测和参考最多使用一次。
+5. **计算指标。** 跨文本汇总匹配结果，分别计算每个模型的 CME Precision、Recall 和 F1。
 
 不要求模型输出证据引用、置信度或解释过程。裁判采用小批次比较，覆盖同篇文本内全部参考与预测组合。
 
@@ -92,31 +91,56 @@ flowchart TD
 }
 ```
 
-原因与结果对应，机制不对应。只有这一对答案时，因果关系级为 TP=1，完整三元组级为 TP=0、FP=1、FN=1。多步链的步骤与顺序还需进一步检查。
+模型把债务增加产生的利息费用归因于市场利率上升。原因与结果虽对应，传导机制却不同。只有这一对答案时，TP = 0，FP = 1，FN = 1。
 
-## 如何理解成绩
+## 评价指标
 
-<table align="center">
-  <thead><tr><th align="center">指标</th><th align="center">回答的问题</th></tr></thead>
-  <tbody>
-    <tr><td align="center">CME Precision、Recall、F1</td><td align="center">模型能否完整识别原因、传导机制与结果？作为主要指标</td></tr>
-    <tr><td align="center">CE-F1</td><td align="center">模型能否识别什么导致了什么？只要求原因与结果对应</td></tr>
-    <tr><td align="center">Chain-F1</td><td align="center">模型能否按正确顺序还原完整多步因果链？</td></tr>
-  </tbody>
-</table>
+CME 表示 Cause–Mechanism–Effect（原因、传导机制、结果）。评测以单个因果三元组为单位。链编号、分组和步骤顺序均不参与计分。
 
-CME 表示 Cause–Mechanism–Effect，CE 表示 Cause–Effect。参考机制为固定清单中的完整连接表达时，CME 匹配由原因和结果决定。无因果参考的文本仍参与评价，其额外预测计为误报。
+对每个被测模型，先在每篇文本内进行一对一匹配，再跨文本汇总以下计数，计算不加权的 Micro Precision、Recall 和 F1。
+
+- **TP** 为成功匹配的三元组对数。
+- **FP** 为未匹配的预测三元组数。
+- **FN** 为未匹配的参考三元组数。
+
+### CME Precision（精确率）
+
+模型预测的三元组中，有多少与参考标注匹配？
+
+$$
+\mathrm{Precision}_{\mathrm{CME}} = \frac{TP}{TP + FP}
+$$
+
+### CME Recall（召回率）
+
+参考标注中的三元组，有多少被模型正确抽取？
+
+$$
+\mathrm{Recall}_{\mathrm{CME}} = \frac{TP}{TP + FN}
+$$
+
+### CME F1
+
+精确率与召回率的调和平均值，反映模型在减少误报和避免遗漏之间的平衡。
+
+$$
+\mathrm{F1}_{\mathrm{CME}} = \frac{2TP}{2TP + FP + FN}
+$$
+
+某项指标的分母为零时，该项在结果文件中记为 `null`，表示未定义。
+
+没有参考三元组的文本仍参与评测，其中的所有预测均计入 FP。若双方都为空，该文本不增加任何计数。详细判定规则和算例见[评测说明](docs/evaluation.md)。
 
 评分衡量与现有参考标注的语义一致性。参考遗漏、复合描述和因果步骤划分可能影响结果，分数应结合这些边界解释。正式比较应使用同一数据版本、提示词、格式修复规则及裁判设置。
 
 ## 脚本与使用
 
 - **inference.py** 通过兼容 OpenAI 的 API 输入金融文本和时间戳，生成因果链，逐篇保存原始答案与格式检查结果。
-- **requirement.txt** 安装当前 API 推理依赖，无需本地 GPU。Qwen 裁判的运行依赖随评测脚本另行提供。
+- **evaluation.py** 用本地 Qwen3.5-4B 比较预测和参考三元组，执行一对一匹配，计算 CME 三项指标。
 
 ### 安装
 
-使用 Python 3.10 或更新版本，在仓库目录运行。
+使用 Python 3.10 或更新版本。在仓库目录安装 API 推理依赖。
 
 ```bash
 python -m pip install -r requirement.txt
@@ -149,7 +173,23 @@ python inference.py \
 
 中断后，在相同命令中添加 --resume 即可继续。已保存的回答均会复用，包括需要格式修复的回答，不会自动付费重跑。改变模型、数据或提示词时使用新的输出目录。
 
-脚本负责抽取与保存。格式修复按公开规则另行完成，本地 Qwen 判决和指标计算由后续评测阶段处理。
+### 本地评测
+
+在评测机器上安装适合显卡的 PyTorch 和评测依赖。将 `--judge-model` 替换为本地 Qwen3.5-4B 目录。
+
+```bash
+python -m pip install -r requirements-eval.txt
+
+python evaluation.py \
+  --predictions outputs/minimax/predictions.jsonl \
+  --judge-model /path/to/Qwen3.5-4B \
+  --offline \
+  --output-dir outputs/eval-minimax
+```
+
+默认复用推理阶段缓存的基准数据。若在另一台机器上评测，可用 `--data /path/to/FinAtlas_Bench.parquet` 指定同一版本的文件。加上 `--prepare-only` 可先核对输入，无需加载裁判模型。
+
+若只推理了示例中的 10 篇，程序会输出 `partial_metrics.json`。全量评测需在新的推理目录中去掉 `--limit 10`，再将 `--predictions` 指向该目录的结果。全部 2,000 篇完成后，程序输出 `metrics.json`。重复执行评测命令会复用已有判决。
 
 ## 进一步阅读
 

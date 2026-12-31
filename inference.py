@@ -383,6 +383,7 @@ def main(argv=None):
             except ValueError as exc:
                 error = str(exc)
         record = {"id": row["id"], "row": row["row"], "source": row["source"],
+                  "model": settings["model"],
                   "input_hash": row["input_hash"], **response,
                   "causal_chains": chains, "format_error": error}
         append_jsonl(path, record)

@@ -1,6 +1,6 @@
 # Qwen3.5-4B 裁判提示词
 
-裁判比较同篇文本的参考和预测步骤。每批最多4个组合，所有组合均需覆盖。参考的mechanism_required由程序根据[固定清单](../docs/matching-rules.md)设置。
+裁判比较同篇文本的参考和预测步骤。默认每批最多4个组合，所有组合均需覆盖。参考的mechanism_required由程序根据[固定清单](../docs/matching-rules.md)设置。
 
 ## System
 
@@ -59,4 +59,10 @@ Output structure
 
 ## 如何读取结果
 
-每个三位编码依次表示Cause、Mechanism和Effect是否对应。111表示三者均对应，101表示机制不对应，1N1表示参考机制免评且原因与结果对应。程序依据结果完成一对一匹配和指标计算。模型无需计算分数，也无需维护未匹配ID列表。
+每个三位编码依次表示Cause、Mechanism和Effect是否对应。111表示三者均对应，101表示机制不对应，1N1表示参考机制免评且原因与结果对应。程序只将 `111` 和 `1N1` 纳入 CME 一对一匹配。模型无需计算分数，也无需维护未匹配ID列表。
+
+## 程序读取的机制免评清单
+
+```json
+["caused","causing","so","sparked","sparking","trigger","attributable to","contributing to","could cause","directly causing","due to","leading to","led to","primarily caused","result in","resulted in","resulting in","accounts for why","as a consequence","as a result","could result in","due to which","may result in","primarily attributable to","primarily due to","would likely cause","as a result of","primarily as a result of","were primarily the result of","directly"]
+```
