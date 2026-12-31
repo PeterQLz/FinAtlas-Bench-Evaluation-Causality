@@ -135,51 +135,21 @@ $$
 
 ## 脚本与使用
 
-- **inference.py** 通过兼容 OpenAI 的 API 输入金融文本和时间戳，生成因果链，逐篇保存原始答案与格式检查结果。
-- **evaluation.py** 用本地 Qwen3.5-4B 比较预测和参考三元组，执行一对一匹配，计算 CME 三项指标。
-
-### 安装
-
-使用 Python 3.10 或更新版本。在仓库目录安装 API 推理依赖。
-
-```bash
-python -m pip install -r requirement.txt
-```
-
-### 生成模型答案
-
-以 MiniMax-M3.1-Flash 为例，先设置 Key，再用10条进行试跑。
+[inference.py](inference.py) 通过 API 生成因果抽取答案。安装 `requirement.txt` 后，以 MiniMax 为例运行。
 
 ```bash
 export MINIMAX_API_KEY="YOUR_API_KEY"
-
 python inference.py \
   --base-url https://api.minimax.io/v1 \
   --model MiniMax-M3.1-Flash \
-  --reasoning-effort low \
-  --limit 10 \
   --output-dir outputs/minimax
 ```
 
-更换模型时调整 --base-url 和 --model。Key 也可通过 --api-key-file 指定文件，或通过 --api-key-env 指定环境变量名称。Key 不写入输出文件。
+更换服务或模型时调整 `--base-url` 和 `--model`，Key 也可用 `--api-key-file` 从本地文件读取。
 
-默认总输出预算为12,288 tokens，包括服务计入预算的思考内容，可通过 --max-completion-tokens 调整。temperature 和 top_p 默认不传入，使用服务默认值，也可在服务支持时显式指定。其他服务若使用 max_tokens 参数，可设置 --token-limit-field max_tokens。
-
-默认读取固定版本的 FinAtlas_Bench.parquet 并校验文件，可通过 --data 指定本地 Parquet。--limit 10 选前10篇，--rows 0,2,4,10 则按从0起的行号选样，省略这两个选项使用全部文本。--prepare-only 只检查数据和提示词，不调用 API，也不需要 Key。
-
-### 保存与续跑
-
-每个输出目录包含 run.json、predictions.jsonl 和完成后的 summary.json。predictions.jsonl 的 answer 保留模型原始最终回答，causal_chains 保存可解析结构，format_error 标记需要后续检查的答案。
-
-中断后，在相同命令中添加 --resume 即可继续。已保存的回答均会复用，包括需要格式修复的回答，不会自动付费重跑。改变模型、数据或提示词时使用新的输出目录。
-
-### 本地评测
-
-在评测机器上安装适合显卡的 PyTorch 和评测依赖。将 `--judge-model` 替换为本地 Qwen3.5-4B 目录。
+[evaluation.py](evaluation.py) 使用本地 Qwen3.5-4B 匹配答案，计算 CME Precision、Recall 和 F1。安装 `requirements-eval.txt` 后，指定预测文件与裁判模型目录。
 
 ```bash
-python -m pip install -r requirements-eval.txt
-
 python evaluation.py \
   --predictions outputs/minimax/predictions.jsonl \
   --judge-model /path/to/Qwen3.5-4B \
@@ -187,9 +157,7 @@ python evaluation.py \
   --output-dir outputs/eval-minimax
 ```
 
-默认复用推理阶段缓存的基准数据。若在另一台机器上评测，可用 `--data /path/to/FinAtlas_Bench.parquet` 指定同一版本的文件。加上 `--prepare-only` 可先核对输入，无需加载裁判模型。
-
-若只推理了示例中的 10 篇，程序会输出 `partial_metrics.json`。全量评测需在新的推理目录中去掉 `--limit 10`，再将 `--predictions` 指向该目录的结果。全部 2,000 篇完成后，程序输出 `metrics.json`。重复执行评测命令会复用已有判决。
+完整参数可运行 `python inference.py --help` 或 `python evaluation.py --help` 查看。格式整理与计分规则见下方文档。
 
 ## 进一步阅读
 
