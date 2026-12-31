@@ -147,7 +147,7 @@ python inference.py \
 
 更换服务或模型时调整 `--base-url` 和 `--model`，Key 也可用 `--api-key-file` 从本地文件读取。
 
-[evaluation.py](evaluation.py) 使用本地 Qwen3.5-4B 匹配答案，计算 CME Precision、Recall 和 F1。安装 `requirements-eval.txt` 后，指定预测文件与裁判模型目录。
+[evaluation.py](evaluation.py) 使用本地 Qwen3.5-4B 匹配答案，计算 CME Precision、Recall 和 F1。依赖统一列在 `requirement.txt` 中，运行时指定预测文件与裁判模型目录。
 
 ```bash
 python evaluation.py \
