@@ -32,7 +32,6 @@
   <thead><tr><th align="center">字段</th><th align="center">用途</th></tr></thead>
   <tbody>
     <tr><td align="center">Text</td><td align="center">提供给被测模型的金融文本</td></tr>
-    <tr><td align="center">Timestamp</td><td align="center">提供给被测模型的时间背景</td></tr>
     <tr><td align="center">Causal_Paths</td><td align="center">作为评分参考，包含 Chain_ID、Cause、Mechanism 和 Effect</td></tr>
   </tbody>
 </table>
