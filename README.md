@@ -1,16 +1,28 @@
 # FinAtlas-Bench Causal Chain Extraction Task
 
-FinAtlas-Bench 为金融文本提供宏观背景、风险暴露、因果关系、实体关系和措辞差异五个维度的标注。因果标注同时记录原因、传导机制与结果，支持评价模型对金融事件之间因果联系的理解。
+本任务基于 FinAtlas 的因果关系标注，使用 FinAtlas-Bench 的 **2,000 条样本**，考察大语言模型从金融文本中抽取因果链的能力。**模型能否准确识别原因、传导机制和结果？是否会遗漏因果链中的某一步？是否会把相关性或时间先后误判为因果关系？**
 
-本仓库提供**金融因果链抽取任务**的说明、评测流程与提示词。被测模型通过 API 生成因果链，经格式校验与必要修复后，交由本地 Qwen3.5-4B 判断语义对应关系。配套的[宏观事件锚点抽取任务](https://github.com/PeterQLz/FinAtlas-Bench-Evaluation-Macro)考察金融背景识别能力。
+<table align="center" width="680">
+  <thead>
+    <tr><th align="left">金融文本 · Text</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>The company borrowed more this year. Interest on the additional debt pushed up its total interest expense.</td></tr>
+  </tbody>
+</table>
 
-[inference.py](inference.py) 负责生成答案，[evaluation.py](evaluation.py) 负责本地语义匹配与评分。正式评测结果尚未发布，裁判的语义判断仍需人工对照验证。
+<p align="center"><strong>↓</strong> &nbsp; 被测 LLM 抽取</p>
 
-## 这个任务测试什么
-
-本任务考察模型能否从金融文本中抽取完整的因果三元组，识别原因、传导机制及结果。对于多步传导过程，每一步分别计分。任务允许抽取原文语义充分支持的隐含因果关系，并要求区分因果、相关及时间先后。
-
-模型需要保留事件主体、变化方向，以及预期、可能或已经发生的性质。独立因果关系分别输出，连续因果步骤按顺序组织在同一条链中。
+<table align="center" width="680">
+  <thead>
+    <tr><th align="left" colspan="2">抽取出的因果链</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>原因 · Cause</td><td>The company borrowed more this year.</td></tr>
+    <tr><td>传导机制 · Mechanism</td><td>Interest accrued on the additional debt.</td></tr>
+    <tr><td>结果 · Effect</td><td>The company’s interest expense rose.</td></tr>
+  </tbody>
+</table>
 
 ## 使用哪些字段
 
